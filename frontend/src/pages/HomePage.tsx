@@ -7,16 +7,21 @@ export default function HomePage() {
   return (
     <div className="flex flex-col min-h-screen">
       <main className="flex-grow">
-        <section className="w-full py-12 md:py-24 lg:py-32 xl:py-48 bg-gradient-to-r from-primary to-primary-foreground">
-          <div className="container px-4 md:px-6">
+        <section className="relative w-full overflow-hidden py-12 md:py-24 lg:py-32 xl:py-48">
+          <img
+            src="/home-background.avif"
+            alt="Azure AI Agent hero background"
+            className="absolute inset-0 h-full w-full object-cover"
+            loading="lazy"
+          />
+          <div className="absolute inset-0 bg-gradient-to-r from-slate-950/60 via-slate-900/35 to-slate-800/10" aria-hidden="true" />
+          <div className="relative z-10 container px-4 md:px-6">
             <div className="flex flex-col items-center space-y-4 text-center">
               <div className="space-y-2">
                 <h1 className="text-3xl font-bold tracking-tighter sm:text-4xl md:text-5xl lg:text-6xl/none text-white">
-                  Welcome to Our Company
+                  Build Your Custom Azure Voice Agent
                 </h1>
-                <p className="mx-auto max-w-[700px] text-zinc-200 md:text-xl">
-                  Transform your business with our innovative solutions and services.
-                </p>
+                <p className="mx-auto max-w-[700px] text-zinc-100 md:text-xl">Build your own digital twin.</p>
               </div>
               <div className="space-x-4">
                 <Button asChild size="lg">
@@ -31,22 +36,22 @@ export default function HomePage() {
         </section>
         <section id="features" className="w-full py-12 md:py-24 lg:py-32 bg-background">
           <div className="container px-4 md:px-6">
-            <h2 className="text-3xl font-bold tracking-tighter sm:text-5xl text-center mb-12">Our Features</h2>
+            <h2 className="text-3xl font-bold tracking-tighter sm:text-5xl text-center mb-12">Purpose-built for Azure AI Agent Service</h2>
             <div className="grid gap-10 sm:grid-cols-2 md:grid-cols-3">
               <div className="flex flex-col items-center text-center">
                 <CheckCircle className="h-12 w-12 text-primary mb-4" />
-                <h3 className="text-xl font-bold mb-2">Simple Solutions</h3>
-                <p className="text-muted-foreground">Access our services with just a few clicks.</p>
+                <h3 className="text-xl font-bold mb-2">Agent Orchestration</h3>
+                <p className="text-muted-foreground">Bootstrap flows on Azure AI Agent Service and chain tools, memories, and grounding sources with built-in templates.</p>
               </div>
               <div className="flex flex-col items-center text-center">
                 <CheckCircle className="h-12 w-12 text-primary mb-4" />
-                <h3 className="text-xl font-bold mb-2">Complete Overview</h3>
-                <p className="text-muted-foreground">Monitor all your activities in one convenient dashboard.</p>
+                <h3 className="text-xl font-bold mb-2">Voice Customization</h3>
+                <p className="text-muted-foreground">Spin up natural, on-brand voices using Azure Neural Voice or keep things simple with default VoiceLive personas.</p>
               </div>
               <div className="flex flex-col items-center text-center">
                 <CheckCircle className="h-12 w-12 text-primary mb-4" />
-                <h3 className="text-xl font-bold mb-2">Secure Platform</h3>
-                <p className="text-muted-foreground">Collaborate safely with team members and partners.</p>
+                <h3 className="text-xl font-bold mb-2">Grounded Answers</h3>
+                <p className="text-muted-foreground">Blend public web search with your internal knowledge via Azure AI Search so every response is trustworthy.</p>
               </div>
             </div>
           </div>
@@ -55,9 +60,9 @@ export default function HomePage() {
           <div className="container px-4 md:px-6">
             <div className="flex flex-col items-center justify-center space-y-4 text-center">
               <div className="space-y-2">
-                <h2 className="text-3xl font-bold tracking-tighter sm:text-5xl">Ready to get started?</h2>
+                <h2 className="text-3xl font-bold tracking-tighter sm:text-5xl">Ground your agent in what matters</h2>
                 <p className="mx-auto max-w-[600px] text-muted-foreground md:text-xl">
-                  Join us today and experience the future of business solutions.
+                  Connect VoiceLive to live internet signals plus curated company data indexed in Azure AI Search, then route actions through Azure AI Agent Service for reliable execution.
                 </p>
               </div>
               <Button asChild size="lg">

@@ -252,6 +252,7 @@ export default function VoicePage() {
             <CardTitle>Session Controls</CardTitle>
             <CardDescription>Manage the live call, toggle custom voices, and keep the canvas clean.</CardDescription>
           </div>
+          <br />
           <div className="flex flex-col items-start gap-1 text-left md:items-end md:text-right">
             <Badge variant={statusVariant} className="w-fit">
               {statusLabel}
