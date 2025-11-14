@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
+import { Checkbox } from '@/components/ui/checkbox';
 import { useAudioManager } from '@/hooks/useAudioManager';
 import { useVoiceSession } from '@/hooks/useVoiceSession';
 
@@ -15,10 +16,25 @@ const DEFAULT_HTTP_BASE = (import.meta.env.VITE_BACKEND_URL as string) || 'http:
 
 export default function VoicePage() {
   const [entries, setEntries] = useState<TranscriptItem[]>([]);
-  const [sessionInfo, setSessionInfo] = useState<{ voiceName?: string; language?: string } | null>(null);
+  const [sessionInfo, setSessionInfo] = useState<{
+    voiceName?: string;
+    language?: string;
+    customVoiceAvailable?: boolean;
+    customVoiceName?: string;
+  } | null>(null);
   const [isBusy, setIsBusy] = useState(false);
+  const [useCustomVoice, setUseCustomVoice] = useState(false);
   const { startRecording, stopRecording, playAudioChunk, stopPlayback } = useAudioManager();
   const { connect, disconnect, sendAudio, onAudio, onTranscript, connectionState, error } = useVoiceSession();
+  const displayVoiceName = useMemo(() => {
+    if (!sessionInfo) {
+      return undefined;
+    }
+    if (useCustomVoice && sessionInfo.customVoiceName) {
+      return sessionInfo.customVoiceName;
+    }
+    return sessionInfo.voiceName;
+  }, [sessionInfo, useCustomVoice]);
 
   useEffect(() => {
     onAudio((chunk) => {
@@ -70,6 +86,8 @@ export default function VoicePage() {
         setSessionInfo({
           voiceName: data?.voice?.voiceName,
           language: data?.voice?.language,
+          customVoiceAvailable: Boolean(data?.customVoice?.available),
+          customVoiceName: data?.customVoice?.voiceName ?? undefined,
         });
       } catch (err) {
         if ((err as Error).name !== 'AbortError') {
@@ -86,7 +104,7 @@ export default function VoicePage() {
   const startConversation = useCallback(async () => {
     setIsBusy(true);
     try {
-      await connect();
+      await connect({ customVoice: useCustomVoice });
       await startRecording((chunk) => {
         sendAudio(chunk);
       });
@@ -95,7 +113,7 @@ export default function VoicePage() {
     } finally {
       setIsBusy(false);
     }
-  }, [connect, sendAudio, startRecording]);
+  }, [connect, sendAudio, startRecording, useCustomVoice]);
 
   const stopConversation = useCallback(async () => {
     setIsBusy(true);
@@ -103,6 +121,7 @@ export default function VoicePage() {
       await stopRecording();
       stopPlayback();
       disconnect();
+      setEntries([]);
     } catch (err) {
       console.error('Unable to stop Voice Live session cleanly', err);
     } finally {
@@ -154,10 +173,10 @@ export default function VoicePage() {
         <CardContent className="flex flex-col gap-4">
           <div className="flex items-center gap-3">
             <Badge variant={statusVariant}>{statusLabel}</Badge>
-            {sessionInfo?.voiceName && (
+            {displayVoiceName && (
               <span className="text-sm text-muted-foreground">
-                Voice: {sessionInfo.voiceName}
-                {sessionInfo.language ? ` (${sessionInfo.language})` : ''}
+                Voice: {displayVoiceName}
+                {sessionInfo?.language ? ` (${sessionInfo.language})` : ''}
               </span>
             )}
           </div>
@@ -176,6 +195,18 @@ export default function VoicePage() {
               Clear Transcript
             </Button>
           </div>
+
+          {sessionInfo?.customVoiceAvailable && (
+            <label className="flex items-center gap-2 text-sm text-muted-foreground">
+              <Checkbox
+                checked={useCustomVoice}
+                onCheckedChange={(checked) => setUseCustomVoice(checked === true)}
+                disabled={isRunning}
+              />
+              Use custom voice
+              {sessionInfo.customVoiceName ? ` (${sessionInfo.customVoiceName})` : ''}
+            </label>
+          )}
 
           {error && <p className="text-sm text-destructive">{error}</p>}
         </CardContent>

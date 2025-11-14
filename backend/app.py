@@ -27,6 +27,9 @@ AZURE_EXISTING_AIPROJECT_ENDPOINT = os.getenv("AZURE_EXISTING_AIPROJECT_ENDPOINT
 AZURE_VOICE_API_VERSION = os.getenv("AZURE_VOICE_API_VERSION", "2025-05-01-preview")
 AZURE_AGENT_API_VERSION = os.getenv("AZURE_AGENT_API_VERSION", "2025-05-15-preview")
 VOICE_AGENT_ENDPOINT = os.getenv("AZURE_VOICE_AGENT_PATH", "voice-agent/realtime")
+AZURE_CUSTOM_VOICE_NAME = os.getenv("AZURE_CUSTOM_VOICE_NAME")
+AZURE_CUSTOM_VOICE_ENDPOINT_ID = os.getenv("AZURE_CUSTOM_VOICE_ENDPOINT_ID")
+AZURE_CUSTOM_VOICE_INSTRUCTIONS = os.getenv("AZURE_CUSTOM_VOICE_INSTRUCTIONS")
 
 REQUIRED_ENV_VARS = [
     "AZURE_AI_RESOURCE_NAME",
@@ -105,6 +108,7 @@ class AzureVoiceProxyHandler:
 
     async def handle(self, client_ws: WebSocket) -> None:
         await client_ws.accept()
+        use_custom_voice = client_ws.query_params.get("customVoice", "false").lower() in {"true", "1", "yes"}
         azure_ws = await self._connect_to_azure()
         if not azure_ws:
             await client_ws.send_text(json.dumps({"type": "error", "error": {"message": "Failed to reach Azure Voice Live"}}))
@@ -114,12 +118,12 @@ class AzureVoiceProxyHandler:
         await client_ws.send_text(json.dumps({"type": "proxy.connected", "message": "Connected to Azure Voice Live"}))
 
         try:
-            await self._bridge(client_ws, azure_ws)
+            await self._bridge(client_ws, azure_ws, use_custom_voice)
         finally:
             await azure_ws.close()
 
-    async def _bridge(self, client_ws: WebSocket, azure_ws: websockets.WebSocketClientProtocol) -> None:
-        await self._send_session_config(azure_ws)
+    async def _bridge(self, client_ws: WebSocket, azure_ws: websockets.WebSocketClientProtocol, use_custom_voice: bool) -> None:
+        await self._send_session_config(azure_ws, use_custom_voice)
 
         client_to_azure = asyncio.create_task(self._forward_client_to_azure(client_ws, azure_ws))
         azure_to_client = asyncio.create_task(self._forward_azure_to_client(azure_ws, client_ws))
@@ -173,22 +177,42 @@ class AzureVoiceProxyHandler:
             logger.error("Failed to open Azure WebSocket: %s", exc)
             return None
 
-    async def _send_session_config(self, azure_ws: websockets.WebSocketClientProtocol) -> None:
-        session_config = _build_session_config()
+    async def _send_session_config(self, azure_ws: websockets.WebSocketClientProtocol, use_custom_voice: bool) -> None:
+        session_config = _build_session_config(use_custom_voice=use_custom_voice)
         await azure_ws.send(json.dumps(session_config))
 
 
-def _build_session_config() -> Dict[str, Any]:
-    config = flat_metadata or _default_metadata()
+def _custom_voice_settings() -> Optional[Dict[str, Any]]:
+    if not AZURE_CUSTOM_VOICE_NAME or not AZURE_CUSTOM_VOICE_ENDPOINT_ID:
+        return None
 
     return {
+        "voice": {
+            "name": AZURE_CUSTOM_VOICE_NAME,
+            "type": "azure-custom",
+            "endpoint_id": AZURE_CUSTOM_VOICE_ENDPOINT_ID,
+        },
+        "instructions": AZURE_CUSTOM_VOICE_INSTRUCTIONS,
+    }
+
+
+def _build_session_config(use_custom_voice: bool = False) -> Dict[str, Any]:
+    config = flat_metadata or _default_metadata()
+    custom_voice = _custom_voice_settings() if use_custom_voice else None
+
+    voice_payload = custom_voice["voice"] if custom_voice else {
+        "name": config.get("speech.voice.shortName", "en-US-Ava:DragonHDLatestNeural"),
+        "type": config.get("speech.voice.voiceType", "azure-standard"),
+    }
+
+    session_payload: Dict[str, Any] = {
         "type": "session.update",
         "session": {
             "modalities": ["text", "audio"],
-            "voice": {
-                "name": config.get("speech.voice.shortName", "en-US-Ava:DragonHDLatestNeural"),
-                "type": config.get("speech.voice.voiceType", "azure-standard"),
-            },
+            "voice": voice_payload,
+            "input_audio_format": "pcm16",
+            "input_audio_sampling_rate": 24000,
+            "output_audio_format": "pcm16",
             "turn_detection": {
                 "type": config.get("speech.voiceActivityDetection", "server_vad"),
             },
@@ -196,6 +220,11 @@ def _build_session_config() -> Dict[str, Any]:
             "input_audio_echo_cancellation": {"type": "server_echo_cancellation" if config.get("speech.echoCancellation", True) else "disabled"},
         },
     }
+
+    if custom_voice and custom_voice.get("instructions"):
+        session_payload["session"]["instructions"] = custom_voice["instructions"]
+
+    return session_payload
 
 
 proxy_handler = AzureVoiceProxyHandler()
@@ -217,11 +246,16 @@ async def root() -> Dict[str, Any]:
 
 @app.get("/config")
 async def config_endpoint() -> Dict[str, Any]:
+    custom_voice = _custom_voice_settings()
     return {
         "wsEndpoint": "/ws",
         "voice": {
             "voiceName": flat_metadata.get("speech.voice.shortName"),
             "language": flat_metadata.get("speech.language"),
             "turnDetection": flat_metadata.get("speech.voiceActivityDetection"),
+        },
+        "customVoice": {
+            "available": bool(custom_voice),
+            "voiceName": (custom_voice or {}).get("voice", {}).get("name"),
         },
     }

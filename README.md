@@ -83,9 +83,7 @@ Copy `frontend/.env.sample` to `frontend/.env` and adjust:
 | Variable | Description | Example |
 | --- | --- | --- |
 | `VITE_BACKEND_URL` | Base HTTP URL for the FastAPI backend (`/config` is requested from here). | `http://localhost:8000` |
-| `VITE_VOICE_WS_URL` (optional) | Override when the WebSocket uses a different host/path. | `wss://api.contoso.com/voice/ws` |
 
-If `VITE_VOICE_WS_URL` is omitted the frontend automatically derives `ws(s)` from `VITE_BACKEND_URL`.
 
 ### Quick verification checklist
 

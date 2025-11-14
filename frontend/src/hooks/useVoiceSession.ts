@@ -16,13 +16,13 @@ type TranscriptHandler = (event: TranscriptEvent) => void;
 
 type ConnectionState = 'disconnected' | 'connecting' | 'connected' | 'error';
 
+interface ConnectOptions {
+  customVoice?: boolean;
+}
+
 const DEFAULT_HTTP_BASE = (import.meta.env.VITE_BACKEND_URL as string) || 'http://localhost:8000';
 
 function buildWsUrl() {
-  const explicit = import.meta.env.VITE_VOICE_WS_URL as string | undefined;
-  if (explicit) {
-    return explicit;
-  }
   const normalized = DEFAULT_HTTP_BASE.replace(/\/$/, '');
   const wsBase = normalized.replace('http', 'ws');
   return `${wsBase}/ws`;
@@ -151,7 +151,7 @@ export function useVoiceSession() {
     }
   }, []);
 
-  const connect = useCallback(async () => {
+  const connect = useCallback(async (options?: ConnectOptions) => {
     if (connectionState === 'connecting' || connectionState === 'connected') {
       return;
     }
@@ -159,8 +159,12 @@ export function useVoiceSession() {
     setError(null);
     setConnectionState('connecting');
 
+    const targetUrl = options?.customVoice
+      ? `${wsUrl}${wsUrl.includes('?') ? '&' : '?'}customVoice=true`
+      : wsUrl;
+
     return new Promise<void>((resolve, reject) => {
-      const ws = new WebSocket(wsUrl);
+      const ws = new WebSocket(targetUrl);
       wsRef.current = ws;
 
       ws.onopen = () => {
