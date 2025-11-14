@@ -11,7 +11,8 @@ type AudioCallback = (data: Uint8Array) => void;
 export function useAudioManager() {
   const mediaStreamRef = useRef<MediaStream | null>(null);
   const audioContextRef = useRef<AudioContext | null>(null);
-  const analyserNodeRef = useRef<AnalyserNode | null>(null);
+  const micAnalyserNodeRef = useRef<AnalyserNode | null>(null);
+  const playbackAnalyserRef = useRef<AnalyserNode | null>(null);
   const audioWorkletRef = useRef<AudioWorkletNode | null>(null);
   const playbackQueueRef = useRef<AudioBufferSourceNode[]>([]);
   const lastPlayTimeRef = useRef<number>(0);
@@ -53,7 +54,7 @@ export function useAudioManager() {
 
       const analyser = audioContext.createAnalyser();
       analyser.fftSize = 512;
-      analyserNodeRef.current = analyser;
+      micAnalyserNodeRef.current = analyser;
 
       const microphone = audioContext.createMediaStreamSource(stream);
       microphone.connect(analyser);
@@ -88,9 +89,9 @@ export function useAudioManager() {
       audioWorkletRef.current = null;
     }
 
-    if (analyserNodeRef.current) {
-      analyserNodeRef.current.disconnect();
-      analyserNodeRef.current = null;
+    if (micAnalyserNodeRef.current) {
+      micAnalyserNodeRef.current.disconnect();
+      micAnalyserNodeRef.current = null;
     }
 
     if (mediaStreamRef.current) {
@@ -101,6 +102,7 @@ export function useAudioManager() {
     if (audioContextRef.current && audioContextRef.current.state !== 'closed') {
       await audioContextRef.current.close();
       audioContextRef.current = null;
+      playbackAnalyserRef.current = null;
     }
 
     isRecordingRef.current = false;
@@ -112,10 +114,17 @@ export function useAudioManager() {
     }
 
     const audioContext = audioContextRef.current;
+    if (!playbackAnalyserRef.current) {
+      const analyser = audioContext.createAnalyser();
+      analyser.fftSize = 512;
+      playbackAnalyserRef.current = analyser;
+      analyser.connect(audioContext.destination);
+    }
+
     const buffer = decodeAudioChunk(chunk, audioContext);
     const source = audioContext.createBufferSource();
     source.buffer = buffer;
-    source.connect(audioContext.destination);
+    source.connect(playbackAnalyserRef.current);
 
     const now = audioContext.currentTime;
     if (lastPlayTimeRef.current < now) {
@@ -140,7 +149,14 @@ export function useAudioManager() {
       }
     });
     playbackQueueRef.current = [];
+    if (playbackAnalyserRef.current) {
+      playbackAnalyserRef.current.disconnect();
+      playbackAnalyserRef.current = null;
+    }
   }, []);
+
+  const getMicAnalyser = useCallback(() => micAnalyserNodeRef.current, []);
+  const getPlaybackAnalyser = useCallback(() => playbackAnalyserRef.current, []);
 
   return {
     startRecording,
@@ -148,5 +164,7 @@ export function useAudioManager() {
     playAudioChunk,
     stopPlayback,
     isRecording: () => isRecordingRef.current,
+    getMicAnalyser,
+    getPlaybackAnalyser,
   };
 }

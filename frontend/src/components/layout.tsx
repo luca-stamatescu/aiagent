@@ -1,6 +1,6 @@
 import React from 'react';
 import { BrowserRouter as Router, Route, Routes, Link, useLocation } from 'react-router-dom';
-import { Bot, ChevronRight, ClipboardList } from "lucide-react";
+import { Bot, ChevronRight } from "lucide-react";
 
 import { Breadcrumb, BreadcrumbItem, BreadcrumbLink, BreadcrumbList, BreadcrumbPage, BreadcrumbSeparator } from "@/components/ui/breadcrumb";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
@@ -23,8 +23,6 @@ import {
   SidebarTrigger,
 } from "@/components/ui/sidebar";
 
-import SamplePageTwo from '../pages/SamplePageTwo';
-import SamplePageOne from '../pages/SamplePageOne';
 import HomePage from '../pages/HomePage';
 import VoicePage from '../pages/VoicePage';
 
@@ -33,21 +31,6 @@ const CustomSidebarContent = () => {
 
   const navigationData = {
     navMain: [
-      {
-        title: "Functions",
-        url: "#",
-        icon: ClipboardList,
-        items: [
-          {
-            title: "Function One",
-            url: "/SamplePageOne",
-          },
-          {
-            title: "Function Two",
-            url: "/SamplePageTwo",
-          }
-        ],
-      },
       {
         title: "Voice",
         url: "/voice",
@@ -188,8 +171,6 @@ export default function Layout() {
             <main className="flex-1">
               <Routes>
                 <Route path="/" element={<HomePage />} />
-                <Route path="/SamplePageOne" element={<SamplePageOne />} />
-                <Route path="/SamplePageTwo" element={<SamplePageTwo />} />
                 <Route path="/voice" element={<VoicePage />} />
               </Routes>
             </main>

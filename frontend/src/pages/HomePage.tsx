@@ -20,16 +20,16 @@ export default function HomePage() {
               </div>
               <div className="space-x-4">
                 <Button asChild size="lg">
-                  <Link to="/SamplePageTwo">Get Started</Link>
+                  <Link to="/voice">Start Voice Session</Link>
                 </Button>
                 <Button asChild variant="outline" size="lg">
-                  <Link to="/SamplePageOne">View Services</Link>
+                  <a href="#features">Explore Features</a>
                 </Button>
               </div>
             </div>
           </div>
         </section>
-        <section className="w-full py-12 md:py-24 lg:py-32 bg-background">
+        <section id="features" className="w-full py-12 md:py-24 lg:py-32 bg-background">
           <div className="container px-4 md:px-6">
             <h2 className="text-3xl font-bold tracking-tighter sm:text-5xl text-center mb-12">Our Features</h2>
             <div className="grid gap-10 sm:grid-cols-2 md:grid-cols-3">
@@ -61,7 +61,7 @@ export default function HomePage() {
                 </p>
               </div>
               <Button asChild size="lg">
-                <Link to="/SamplePageTwo">
+                <Link to="/voice">
                   Get Started Now
                   <ArrowRight className="ml-2 h-4 w-4" />
                 </Link>

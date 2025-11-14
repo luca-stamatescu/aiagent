@@ -1,8 +1,9 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Checkbox } from '@/components/ui/checkbox';
+import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { useAudioManager } from '@/hooks/useAudioManager';
 import { useVoiceSession } from '@/hooks/useVoiceSession';
 
@@ -13,6 +14,8 @@ interface TranscriptItem {
 }
 
 const DEFAULT_HTTP_BASE = (import.meta.env.VITE_BACKEND_URL as string) || 'http://localhost:8000';
+const USER_AVATAR_SRC = '/avatars/user-profile.png';
+const ASSISTANT_AVATAR_SRC = '/avatars/assistant-profile.png';
 
 export default function VoicePage() {
   const [entries, setEntries] = useState<TranscriptItem[]>([]);
@@ -24,7 +27,7 @@ export default function VoicePage() {
   } | null>(null);
   const [isBusy, setIsBusy] = useState(false);
   const [useCustomVoice, setUseCustomVoice] = useState(false);
-  const { startRecording, stopRecording, playAudioChunk, stopPlayback } = useAudioManager();
+  const { startRecording, stopRecording, playAudioChunk, stopPlayback, getMicAnalyser, getPlaybackAnalyser } = useAudioManager();
   const { connect, disconnect, sendAudio, onAudio, onTranscript, connectionState, error } = useVoiceSession();
   const displayVoiceName = useMemo(() => {
     if (!sessionInfo) {
@@ -160,17 +163,21 @@ export default function VoicePage() {
   }, [connectionState]);
 
   const isRunning = connectionState === 'connected';
+  const micLevels = useAnalyserLevels(getMicAnalyser, 24);
+  const assistantLevels = useAnalyserLevels(getPlaybackAnalyser, 24);
+  const micIsActive = useSpeakingDetector(micLevels, 0.18, 250);
+  const assistantIsActive = useSpeakingDetector(assistantLevels, 0.14, 250);
 
   return (
-    <div className="flex flex-col gap-6 p-6">
-      <Card>
-        <CardHeader>
-          <CardTitle>Voice Conversation</CardTitle>
-          <CardDescription>
-            Stream your microphone audio to the Azure AI Agent using Voice Live and listen to the real-time response.
-          </CardDescription>
-        </CardHeader>
-        <CardContent className="flex flex-col gap-4">
+    <div className="flex h-full flex-col gap-6 p-6">
+      <Card className="border-primary/20 bg-gradient-to-b from-background to-muted/30">
+        <CardHeader className="flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
+          <div>
+            <CardTitle>Voice Conversation</CardTitle>
+            <CardDescription>
+              Stream your microphone audio to the Azure AI Agent using Voice Live and watch both sides of the chat come alive.
+            </CardDescription>
+          </div>
           <div className="flex items-center gap-3">
             <Badge variant={statusVariant}>{statusLabel}</Badge>
             {displayVoiceName && (
@@ -180,7 +187,37 @@ export default function VoicePage() {
               </span>
             )}
           </div>
+        </CardHeader>
+        <CardContent>
+          <div className="grid gap-6 md:grid-cols-2">
+            <ParticipantPanel
+              label="You"
+              subtitle="Live microphone input"
+              avatarSrc={USER_AVATAR_SRC}
+              fallbackLabel="U"
+              isActive={micIsActive}
+              levels={micLevels}
+              accentClass="bg-blue-500"
+            />
+            <ParticipantPanel
+              label="AI Agent"
+              subtitle="Streaming assistant audio"
+              avatarSrc={ASSISTANT_AVATAR_SRC}
+              fallbackLabel="AI"
+              isActive={assistantIsActive}
+              levels={assistantLevels}
+              accentClass="bg-emerald-500"
+            />
+          </div>
+        </CardContent>
+      </Card>
 
+      <Card>
+        <CardHeader>
+          <CardTitle>Session Controls</CardTitle>
+          <CardDescription>Manage the live call, toggle custom voices, and keep the canvas clean.</CardDescription>
+        </CardHeader>
+        <CardContent className="flex flex-col gap-4">
           <div className="flex flex-wrap gap-3">
             {isRunning ? (
               <Button variant="destructive" onClick={stopConversation} disabled={isBusy}>
@@ -212,20 +249,28 @@ export default function VoicePage() {
         </CardContent>
       </Card>
 
-      <Card>
+      <Card className="flex h-full flex-col">
         <CardHeader>
           <CardTitle>Transcript</CardTitle>
-          <CardDescription>Live captions for the running conversation.</CardDescription>
+          <CardDescription>Scrollable log of everything both sides have said.</CardDescription>
         </CardHeader>
-        <CardContent>
+        <CardContent className="flex-1">
           {entries.length === 0 ? (
             <p className="text-sm text-muted-foreground">Press “Start Conversation” and speak to your mic to see entries here.</p>
           ) : (
-            <div className="flex flex-col gap-4">
+            <div className="flex max-h-80 flex-col gap-4 overflow-y-auto pr-1">
               {entries.map((entry) => (
-                <div key={entry.id} className="rounded-lg border p-3">
-                  <p className="text-xs uppercase tracking-wide text-muted-foreground">{entry.role === 'user' ? 'You' : 'Agent'}</p>
-                  <p className="text-sm leading-relaxed">{entry.text}</p>
+                <div key={entry.id} className={`flex ${entry.role === 'user' ? 'justify-start' : 'justify-end'}`}>
+                  <div
+                    className={`max-w-xl rounded-2xl border bg-background/80 p-3 shadow-sm ${
+                      entry.role === 'user' ? 'border-blue-200 text-blue-950' : 'border-emerald-200 text-emerald-950'
+                    }`}
+                  >
+                    <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+                      {entry.role === 'user' ? 'You' : 'Agent'}
+                    </p>
+                    <p className="text-sm leading-relaxed">{entry.text}</p>
+                  </div>
                 </div>
               ))}
             </div>
@@ -234,4 +279,141 @@ export default function VoicePage() {
       </Card>
     </div>
   );
+}
+
+interface ParticipantPanelProps {
+  label: string;
+  subtitle: string;
+  avatarSrc: string;
+  fallbackLabel: string;
+  isActive: boolean;
+  levels: number[];
+  accentClass: string;
+}
+
+function ParticipantPanel({ label, subtitle, avatarSrc, fallbackLabel, isActive, levels, accentClass }: ParticipantPanelProps) {
+  return (
+    <div className="flex flex-col items-center gap-4 rounded-2xl border bg-background/70 p-6 text-center shadow-sm">
+      <Avatar className={`h-20 w-20 border-4 ${isActive ? 'border-primary shadow-lg' : 'border-muted shadow'}`}>
+        <AvatarImage src={avatarSrc} alt={`${label} avatar`} />
+        <AvatarFallback className="text-lg font-semibold uppercase">{fallbackLabel}</AvatarFallback>
+      </Avatar>
+      <div>
+        <p className="text-lg font-semibold">{label}</p>
+        <p className="text-sm text-muted-foreground">{subtitle}</p>
+      </div>
+      <WaveformVisualizer levels={levels} accentClass={accentClass} />
+      <Badge variant={isActive ? 'default' : 'outline'}>{isActive ? 'Speaking' : 'Listening'}</Badge>
+    </div>
+  );
+}
+
+interface WaveformVisualizerProps {
+  levels: number[];
+  accentClass: string;
+}
+
+function WaveformVisualizer({ levels, accentClass }: WaveformVisualizerProps) {
+  const safeLevels = levels.length > 0 ? levels : Array.from({ length: 16 }, () => 0);
+
+  return (
+    <div className="flex h-24 w-full items-end justify-center gap-1 rounded-xl bg-muted/40 p-3">
+      {safeLevels.map((level, index) => {
+        const amplified = Math.min(1, level * 1.8);
+        return (
+          <span
+            key={`wave-${index}`}
+            className={`w-1 rounded-full transition-all duration-150 ease-out ${accentClass}`}
+            style={{ height: `${Math.max(8, Math.round(amplified * 100))}%`, opacity: Math.min(1, 0.4 + amplified) }}
+          />
+        );
+      })}
+    </div>
+  );
+}
+
+function useAnalyserLevels(getAnalyser: () => AnalyserNode | null, barCount = 24) {
+  const [levels, setLevels] = useState<number[]>(() => Array.from({ length: barCount }, () => 0));
+
+  useEffect(() => {
+    let rafId: number;
+    let dataArray: Uint8Array | null = null;
+
+    const sample = () => {
+      const analyser = getAnalyser();
+      if (analyser) {
+        const bufferLength = analyser.fftSize;
+        if (!dataArray || dataArray.length !== bufferLength) {
+          dataArray = new Uint8Array(bufferLength);
+        }
+        analyser.getByteTimeDomainData(dataArray);
+        const sliceSize = Math.max(1, Math.floor(bufferLength / barCount));
+        const nextLevels = Array.from({ length: barCount }, (_, sliceIndex) => {
+          let sum = 0;
+          let count = 0;
+          for (let i = 0; i < sliceSize; i++) {
+            const dataIndex = sliceIndex * sliceSize + i;
+            if (!dataArray || dataIndex >= bufferLength) {
+              break;
+            }
+            sum += Math.abs(dataArray[dataIndex] - 128);
+            count += 1;
+          }
+          if (count === 0) {
+            return 0;
+          }
+          return Math.min(1, (sum / count) / 48);
+        });
+        setLevels(nextLevels);
+      } else {
+        setLevels((prev) => prev.map((level) => level * 0.9));
+      }
+      rafId = requestAnimationFrame(sample);
+    };
+
+    rafId = requestAnimationFrame(sample);
+    return () => cancelAnimationFrame(rafId);
+  }, [barCount, getAnalyser]);
+
+  useEffect(() => {
+    setLevels(Array.from({ length: barCount }, () => 0));
+  }, [barCount]);
+
+  return levels;
+}
+
+function useSpeakingDetector(levels: number[], threshold = 0.2, holdMs = 250) {
+  const [isSpeaking, setIsSpeaking] = useState(false);
+  const releaseTimer = useRef<number | null>(null);
+
+  useEffect(() => {
+    const maxLevel = levels.length ? Math.max(...levels) : 0;
+    if (maxLevel >= threshold) {
+      if (releaseTimer.current) {
+        clearTimeout(releaseTimer.current);
+        releaseTimer.current = null;
+      }
+      if (!isSpeaking) {
+        setIsSpeaking(true);
+      }
+      return;
+    }
+
+    if (isSpeaking && !releaseTimer.current) {
+      releaseTimer.current = window.setTimeout(() => {
+        setIsSpeaking(false);
+        releaseTimer.current = null;
+      }, holdMs);
+    }
+  }, [holdMs, isSpeaking, levels, threshold]);
+
+  useEffect(() => {
+    return () => {
+      if (releaseTimer.current) {
+        clearTimeout(releaseTimer.current);
+      }
+    };
+  }, []);
+
+  return isSpeaking;
 }
