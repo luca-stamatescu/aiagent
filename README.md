@@ -29,7 +29,7 @@ This project consists of:
 1. Clone the repository
    ```bash
    git clone [repository-url]
-   cd generic-application
+   cd aiagent
    ```
 
 2. Set up the backend
@@ -76,9 +76,13 @@ Copy `backend/.env.example` to `backend/.env` and fill in the following values. 
 
 > ⚠️ Voice Live agents currently require Azure AD tokens. Make sure you authenticate via `DefaultAzureCredential` by either running `az login` locally **or** setting `AZURE_TENANT_ID`, `AZURE_CLIENT_ID`, and `AZURE_CLIENT_SECRET` in the environment for your deployment slot.
 
+### Azure prerequisites
+
+Azure AI Foundry resources (projects, agents, voice models, etc.) must be provisioned ahead of time via your Azure subscription. Follow the [Custom Neural Voice setup guidance](https://learn.microsoft.com/azure/ai-services/speech-service/how-to-custom-voice) to train or import voices as needed; those steps stay outside the scope of this repository. Once those assets exist, reference their identifiers in the environment variables described above.
+
 ### Frontend configuration
 
-Copy `frontend/.env.sample` to `frontend/.env` and adjust:
+Copy `frontend/.env.example` to `frontend/.env` and adjust:
 
 | Variable | Description | Example |
 | --- | --- | --- |

@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { CheckCircle2, XCircle } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
@@ -16,6 +17,8 @@ interface TranscriptItem {
 const DEFAULT_HTTP_BASE = (import.meta.env.VITE_BACKEND_URL as string) || 'http://localhost:8000';
 const USER_AVATAR_SRC = '/avatars/user-profile.png';
 const ASSISTANT_AVATAR_SRC = '/avatars/assistant-profile.png';
+const CUSTOM_VOICE_AVATAR_SRC =
+  ((import.meta.env.VITE_CUSTOM_VOICE_AVATAR_SRC as string) || '/avatars/custom-voice.png');
 
 export default function VoicePage() {
   const [entries, setEntries] = useState<TranscriptItem[]>([]);
@@ -24,6 +27,7 @@ export default function VoicePage() {
     language?: string;
     customVoiceAvailable?: boolean;
     customVoiceName?: string;
+    customVoiceDisplayName?: string;
   } | null>(null);
   const [isBusy, setIsBusy] = useState(false);
   const [useCustomVoice, setUseCustomVoice] = useState(false);
@@ -91,6 +95,7 @@ export default function VoicePage() {
           language: data?.voice?.language,
           customVoiceAvailable: Boolean(data?.customVoice?.available),
           customVoiceName: data?.customVoice?.voiceName ?? undefined,
+          customVoiceDisplayName: data?.customVoice?.displayName ?? undefined,
         });
       } catch (err) {
         if ((err as Error).name !== 'AbortError') {
@@ -167,28 +172,32 @@ export default function VoicePage() {
   const assistantLevels = useAnalyserLevels(getPlaybackAnalyser, 24);
   const micIsActive = useSpeakingDetector(micLevels, 0.18, 250);
   const assistantIsActive = useSpeakingDetector(assistantLevels, 0.14, 250);
+  const customVoiceAvailable = sessionInfo?.customVoiceAvailable;
+  const friendlyCustomVoiceName = sessionInfo?.customVoiceDisplayName || sessionInfo?.customVoiceName;
+  const assistantLabel = useMemo(() => {
+    if (useCustomVoice && customVoiceAvailable && friendlyCustomVoiceName) {
+      return friendlyCustomVoiceName;
+    }
+    return 'AI Agent';
+  }, [customVoiceAvailable, friendlyCustomVoiceName, useCustomVoice]);
+  const assistantAvatarSrc = useMemo(() => {
+    if (useCustomVoice && customVoiceAvailable) {
+      return CUSTOM_VOICE_AVATAR_SRC;
+    }
+    return ASSISTANT_AVATAR_SRC;
+  }, [customVoiceAvailable, useCustomVoice]);
+  const assistantSubtitle = useMemo(
+    () => (useCustomVoice ? 'Custom voice playback' : 'Streaming assistant audio'),
+    [useCustomVoice],
+  );
 
   return (
-    <div className="flex h-full flex-col gap-6 p-6">
-      <Card className="border-primary/20 bg-gradient-to-b from-background to-muted/30">
-        <CardHeader className="flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
-          <div>
-            <CardTitle>Voice Conversation</CardTitle>
-            <CardDescription>
-              Stream your microphone audio to the Azure AI Agent using Voice Live and watch both sides of the chat come alive.
-            </CardDescription>
-          </div>
-          <div className="flex items-center gap-3">
-            <Badge variant={statusVariant}>{statusLabel}</Badge>
-            {displayVoiceName && (
-              <span className="text-sm text-muted-foreground">
-                Voice: {displayVoiceName}
-                {sessionInfo?.language ? ` (${sessionInfo.language})` : ''}
-              </span>
-            )}
-          </div>
+    <div className="flex h-full flex-col gap-5 p-6">
+      <Card className="border-primary/30 bg-gradient-to-b from-background to-primary/5 shadow-xl">
+        <CardHeader>
+          <CardTitle>Voice Conversation</CardTitle>
         </CardHeader>
-        <CardContent>
+        <CardContent className="pb-6">
           <div className="grid gap-6 md:grid-cols-2">
             <ParticipantPanel
               label="You"
@@ -196,15 +205,17 @@ export default function VoicePage() {
               avatarSrc={USER_AVATAR_SRC}
               fallbackLabel="U"
               isActive={micIsActive}
+              sessionActive={isRunning}
               levels={micLevels}
               accentClass="bg-blue-500"
             />
             <ParticipantPanel
-              label="AI Agent"
-              subtitle="Streaming assistant audio"
-              avatarSrc={ASSISTANT_AVATAR_SRC}
+              label={assistantLabel}
+              subtitle={assistantSubtitle}
+              avatarSrc={assistantAvatarSrc}
               fallbackLabel="AI"
               isActive={assistantIsActive}
+              sessionActive={isRunning}
               levels={assistantLevels}
               accentClass="bg-emerald-500"
             />
@@ -212,10 +223,46 @@ export default function VoicePage() {
         </CardContent>
       </Card>
 
-      <Card>
+      <Card className="border-muted-foreground/20 bg-background/70">
         <CardHeader>
-          <CardTitle>Session Controls</CardTitle>
-          <CardDescription>Manage the live call, toggle custom voices, and keep the canvas clean.</CardDescription>
+          <CardTitle>Agent Knowledge</CardTitle>
+          <CardDescription>What this agent can reach in real time.</CardDescription>
+        </CardHeader>
+        <CardContent className="pb-4">
+          <div className="grid gap-3 md:grid-cols-2">
+            <KnowledgeSourceCard
+              name="Bing"
+              description="Access to the internet's knowledge"
+              imageSrc="/bing.png"
+              status="enabled"
+            />
+            <KnowledgeSourceCard
+              name="AI Search"
+              description="Access to internal, company data"
+              imageSrc="/aisearch.png"
+              status="disabled"
+            />
+          </div>
+        </CardContent>
+      </Card>
+
+      <Card>
+        <CardHeader className="flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
+          <div>
+            <CardTitle>Session Controls</CardTitle>
+            <CardDescription>Manage the live call, toggle custom voices, and keep the canvas clean.</CardDescription>
+          </div>
+          <div className="flex flex-col items-start gap-1 text-left md:items-end md:text-right">
+            <Badge variant={statusVariant} className="w-fit">
+              {statusLabel}
+            </Badge>
+            {displayVoiceName && (
+              <span className="text-sm text-muted-foreground">
+                Voice: {displayVoiceName}
+                {sessionInfo?.language ? ` (${sessionInfo.language})` : ''}
+              </span>
+            )}
+          </div>
         </CardHeader>
         <CardContent className="flex flex-col gap-4">
           <div className="flex flex-wrap gap-3">
@@ -241,7 +288,7 @@ export default function VoicePage() {
                 disabled={isRunning}
               />
               Use custom voice
-              {sessionInfo.customVoiceName ? ` (${sessionInfo.customVoiceName})` : ''}
+              {friendlyCustomVoiceName ? ` (${friendlyCustomVoiceName})` : ''}
             </label>
           )}
 
@@ -287,11 +334,45 @@ interface ParticipantPanelProps {
   avatarSrc: string;
   fallbackLabel: string;
   isActive: boolean;
+  sessionActive: boolean;
   levels: number[];
   accentClass: string;
 }
 
-function ParticipantPanel({ label, subtitle, avatarSrc, fallbackLabel, isActive, levels, accentClass }: ParticipantPanelProps) {
+interface KnowledgeSourceCardProps {
+  name: string;
+  description: string;
+  imageSrc: string;
+  status: 'enabled' | 'disabled';
+}
+
+function KnowledgeSourceCard({ name, description, imageSrc, status }: KnowledgeSourceCardProps) {
+  const isEnabled = status === 'enabled';
+  const StatusIcon = isEnabled ? CheckCircle2 : XCircle;
+  const statusClasses = isEnabled ? 'text-emerald-600 border-emerald-100 bg-emerald-50' : 'text-red-500 border-red-100 bg-red-50';
+  const statusLabel = isEnabled ? 'Set up' : 'Not set up';
+
+  return (
+    <div className="rounded-2xl border bg-background/80 p-4 text-center shadow">
+      <div className="flex flex-col items-center gap-4">
+        <img src={imageSrc} alt={`${name} badge`} className="h-12 w-12 object-contain" />
+        <div>
+          <p className="text-base font-semibold">{name}</p>
+          <p className="text-xs text-muted-foreground">{description}</p>
+        </div>
+        <div className={`flex items-center gap-1 rounded-full border px-2.5 py-0.5 text-[11px] font-semibold uppercase tracking-wide ${statusClasses}`}>
+          <StatusIcon className="h-4 w-4" />
+          <span>{statusLabel}</span>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function ParticipantPanel({ label, subtitle, avatarSrc, fallbackLabel, isActive, sessionActive, levels, accentClass }: ParticipantPanelProps) {
+  const statusLabel = !sessionActive ? 'Idle' : isActive ? 'Speaking' : 'Listening';
+  const statusVariant = !sessionActive ? 'outline' : isActive ? 'default' : 'outline';
+
   return (
     <div className="flex flex-col items-center gap-4 rounded-2xl border bg-background/70 p-6 text-center shadow-sm">
       <Avatar className={`h-20 w-20 border-4 ${isActive ? 'border-primary shadow-lg' : 'border-muted shadow'}`}>
@@ -303,7 +384,7 @@ function ParticipantPanel({ label, subtitle, avatarSrc, fallbackLabel, isActive,
         <p className="text-sm text-muted-foreground">{subtitle}</p>
       </div>
       <WaveformVisualizer levels={levels} accentClass={accentClass} />
-      <Badge variant={isActive ? 'default' : 'outline'}>{isActive ? 'Speaking' : 'Listening'}</Badge>
+      <Badge variant={statusVariant}>{statusLabel}</Badge>
     </div>
   );
 }

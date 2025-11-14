@@ -46,15 +46,19 @@ const CustomSidebarContent = () => {
         <SidebarMenu>
           <SidebarMenuItem>
             <Link to="/">
-              <SidebarMenuButton size="lg">
-                <div className="flex aspect-square size-8 items-center justify-center">
-                  <img 
-                    src="/logo.png" 
-                    alt="Demo Logo"
-                    className="h-full w-full object-contain"
-                  />
+              <SidebarMenuButton size="lg" className="flex-col items-start gap-2">
+                <div className="flex items-center gap-3">
+                  <div className="flex aspect-square size-8 items-center justify-center">
+                    <img
+                      src="/logo.png"
+                      alt="Luca.ai Logo"
+                      className="h-full w-full object-contain"
+                    />
+                  </div>
+                  <div className="flex flex-col gap-0.5 text-left">
+                    <span className="text-sm font-bold leading-tight">Luca.ai</span>
+                  </div>
                 </div>
-                <span className="font-semibold">Demo Application</span>
               </SidebarMenuButton>
             </Link>
           </SidebarMenuItem>
@@ -110,6 +114,16 @@ const CustomSidebarContent = () => {
         </SidebarGroup>
       </SidebarContent>
       <SidebarRail />
+
+      <div className="mt-auto w-full px-4 pb-4">
+        <div className="flex items-center gap-3 px-3 py-2 text-xs font-semibold">
+          <img src="/gbb-logo.svg" alt="AI GBB Logo" className="h-6 w-6" />
+          <div className="flex flex-col leading-tight">
+            <span className="text-sm">AI GBB Team</span>
+            <span className="text-muted-foreground">Luca Stamatescu</span>
+          </div>
+        </div>
+      </div>
     </>
   );
 };

@@ -30,6 +30,7 @@ VOICE_AGENT_ENDPOINT = os.getenv("AZURE_VOICE_AGENT_PATH", "voice-agent/realtime
 AZURE_CUSTOM_VOICE_NAME = os.getenv("AZURE_CUSTOM_VOICE_NAME")
 AZURE_CUSTOM_VOICE_ENDPOINT_ID = os.getenv("AZURE_CUSTOM_VOICE_ENDPOINT_ID")
 AZURE_CUSTOM_VOICE_INSTRUCTIONS = os.getenv("AZURE_CUSTOM_VOICE_INSTRUCTIONS")
+AZURE_CUSTOM_VOICE_SPEAKER_NAME = os.getenv("AZURE_CUSTOM_VOICE_SPEAKER_NAME")
 
 REQUIRED_ENV_VARS = [
     "AZURE_AI_RESOURCE_NAME",
@@ -193,6 +194,7 @@ def _custom_voice_settings() -> Optional[Dict[str, Any]]:
             "endpoint_id": AZURE_CUSTOM_VOICE_ENDPOINT_ID,
         },
         "instructions": AZURE_CUSTOM_VOICE_INSTRUCTIONS,
+        "display_name": AZURE_CUSTOM_VOICE_SPEAKER_NAME,
     }
 
 
@@ -257,5 +259,6 @@ async def config_endpoint() -> Dict[str, Any]:
         "customVoice": {
             "available": bool(custom_voice),
             "voiceName": (custom_voice or {}).get("voice", {}).get("name"),
+            "displayName": (custom_voice or {}).get("display_name") or AZURE_CUSTOM_VOICE_SPEAKER_NAME,
         },
     }
